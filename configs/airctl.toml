@@ -1,0 +1,19 @@
+# Sample airctl configuration. Pass it with: airctl run --config configs/airctl.toml
+
+[camera]
+index = 0
+width = 640
+height = 480
+
+[gestures]
+hold_seconds = 0.6     # how long palm / fist / pinch must be held
+swipe_distance = 0.25  # fraction of frame width the palm must move
+swipe_window = 0.45    # seconds in which that movement must happen
+cooldown = 1.0         # seconds before another swipe can fire
+
+[bindings]
+palm = "mission_control"
+swipe_left = "space_left"
+swipe_right = "space_right"
+fist = "minimize_window"
+# pinch = "fullscreen_toggle"

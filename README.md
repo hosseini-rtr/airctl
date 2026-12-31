@@ -80,6 +80,20 @@ Using UV for dependencies
 - `uv sync`
   Install dependencies via UV
 
+### Quick start (macOS)
+
+```bash
+uv sync
+uv run airctl status
+uv run airctl run --preview --dry-run          # see gestures without firing actions
+uv run airctl run --config configs/airctl.toml # real control
+```
+
+- Grant camera access to your terminal and Accessibility access (System Settings → Privacy & Security) so key presses work.
+- Enable the Mission Control shortcuts (System Settings → Keyboard → Keyboard Shortcuts → Mission Control): "Move left/right a space" and "Mission Control".
+- Gestures: open palm (hold) → Mission Control, swipe left/right → previous/next Space, fist (hold) → minimize window. Edit `configs/airctl.toml` to change them or the thresholds.
+- Test an action without a camera: `uv run airctl actions test space_right`.
+
 ## CLI (planned)
 
 The CLI is intentionally `systemctl`-like.

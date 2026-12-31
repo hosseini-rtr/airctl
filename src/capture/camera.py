@@ -1,32 +1,19 @@
-# import cv2
-
-
-# class Camera:
-#     def __init__(self, index=0):
-#         self.index = index
-#         self.cam = None
-
-#     def __enter__(self):
-#         self.cam = cv2.VideoCapture(self.index)
-#         if not self.cam.isOpened():
-#             raise RuntimeError("Could not found webcam")
-#         return self.cam
-
-#     def __exit__(self, exc_type, exc_value, traceback):
-#         if self.cam is not None:
-#             self.cam.release()
-#         cv2.destroyAllWindows()
 from contextlib import contextmanager
 
 import cv2
 
 
 @contextmanager
-def camera(index=0):
+def camera(index=0, width=None, height=None):
     cam = cv2.VideoCapture(index)
 
     if not cam.isOpened():
-        raise RuntimeError("Could not find webcam")
+        raise RuntimeError(f"Could not open webcam at index {index}")
+
+    if width:
+        cam.set(cv2.CAP_PROP_FRAME_WIDTH, width)
+    if height:
+        cam.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
 
     try:
         yield cam

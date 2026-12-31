@@ -1,23 +1,18 @@
-from os import getenv
+from pathlib import Path
 from urllib.request import urlretrieve
 
-from src.tracker.paths import HAND_MODEL_URL, MODEL_DIR, MODEL_PATH, ModelPath
+from src.tracker.paths import HAND_MODEL_URL, MODEL_PATH
 
 
 class ModelManager:
-    def __init__(self, model=MODEL_PATH):
-        self.model = model
+    @staticmethod
+    def ensure_model() -> Path:
+        MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
 
-    @classmethod
-    def get_model(cls):
-        model_url = getenv("MODEL_URL")
-        if model_url:
-            if MODEL_PATH.exists():
-                print(f"Model already exists at {MODEL_PATH}")
-                return cls().model
-        MODEL_DIR.mkdir(parents=True, exist_ok=True)
+        if MODEL_PATH.exists():
+            return MODEL_PATH
 
-        print("Downloading model...")
+        print("Downloading hand model...")
 
         urlretrieve(HAND_MODEL_URL, MODEL_PATH)
 
