@@ -11,9 +11,33 @@ swipe_distance = 0.25  # fraction of frame width the palm must move
 swipe_window = 0.45    # seconds in which that movement must happen
 cooldown = 1.0         # seconds before another swipe can fire
 
+# Available gesture names: palm, fist, point, victory, three, rock,
+# thumbs_up, thumbs_down, pinch (hold), swipe_left, swipe_right.
 [bindings]
 palm = "mission_control"
 swipe_left = "space_left"
 swipe_right = "space_right"
 fist = "minimize_window"
 # pinch = "fullscreen_toggle"
+# point = "..."   # any action from `airctl actions list`
+
+[pointer]
+enabled = false          # or pass --pointer to `airctl run`
+box = [0.2, 0.2, 0.8, 0.8]  # part of the camera view (x0, y0, x1, y1) mapped to the full screen
+smoothing = 0.35         # 0-1, lower = steadier but laggier
+deadzone = 2.0           # pixels; smaller moves are ignored
+# screen_width = 1512    # set both to override automatic screen size
+# screen_height = 982
+
+[rl]
+enabled = false          # or pass --learn to `airctl run`
+epsilon = 0.05           # how often to try a non-best action
+alpha = 0.2              # how fast values change per feedback
+feedback_seconds = 4.0   # time after an action to give thumbs feedback
+feedback_up = "thumbs_up"
+feedback_down = "thumbs_down"
+# candidates = ["mission_control", "space_left", "space_right", "minimize_window"]
+path = "~/.config/airctl/rl_table.json"
+
+[keyboard]
+enabled = true           # two open palms open the virtual keyboard, two thumbs up close it

@@ -3,18 +3,44 @@ from collections import Counter, deque
 
 WRIST = 0
 THUMB_TIP = 4
+INDEX_MCP = 5
 INDEX_TIP = 8
 MIDDLE_MCP = 9
-FINGERS = ((8, 6), (12, 10), (16, 14), (20, 18))
+FINGERS = ((8, 6), (12, 10), (16, 14), (20, 18))  # index, middle, ring, pinky (tip, pip)
+
+FINGER_POSES = {
+    (1, 1, 1, 1): "palm",
+    (0, 0, 0, 0): "fist",
+    (1, 0, 0, 0): "point",
+    (1, 1, 0, 0): "victory",
+    (1, 1, 1, 0): "three",
+    (1, 0, 0, 1): "rock",
+}
 
 PINCH_RATIO = 0.2
+THUMB_RATIO = 0.5
 VOTE_WINDOW = 5
 VOTES_NEEDED = 3
-HOLD_POSES = ("palm", "fist", "pinch")
 
 
 def _dist(a, b):
     return math.hypot(a.x - b.x, a.y - b.y)
+
+
+def is_pinched(hand):
+    scale = _dist(hand[WRIST], hand[MIDDLE_MCP])
+    return scale > 0 and _dist(hand[THUMB_TIP], hand[INDEX_TIP]) / scale < PINCH_RATIO
+
+
+def finger_bits(hand):
+    return tuple(
+        int(_dist(hand[tip], hand[WRIST]) > _dist(hand[pip], hand[WRIST]))
+        for tip, pip in FINGERS
+    )
+
+
+def is_pointing(hand):
+    return finger_bits(hand) == (1, 0, 0, 0)
 
 
 class GestureDetector:
@@ -43,19 +69,17 @@ class GestureDetector:
         if scale == 0:
             return None
 
-        if _dist(hand[THUMB_TIP], hand[INDEX_TIP]) / scale < PINCH_RATIO:
+        if is_pinched(hand):
             return "pinch"
 
-        extended = sum(
-            1
-            for tip, pip in FINGERS
-            if _dist(hand[tip], hand[WRIST]) > _dist(hand[pip], hand[WRIST])
-        )
-        if extended >= 4:
-            return "palm"
-        if extended == 0:
-            return "fist"
-        return None
+        bits = finger_bits(hand)
+        if bits == (0, 0, 0, 0):
+            if hand[THUMB_TIP].y < hand[INDEX_MCP].y - THUMB_RATIO * scale:
+                return "thumbs_up"
+            if hand[THUMB_TIP].y > hand[INDEX_MCP].y + THUMB_RATIO * scale:
+                return "thumbs_down"
+
+        return FINGER_POSES.get(bits)
 
     def update(self, hand, now):
         """Feed one frame (landmarks of one hand or None) and return a gesture name or None."""
@@ -86,7 +110,7 @@ class GestureDetector:
         else:
             self._track.clear()
 
-        if pose in HOLD_POSES and not self._fired:
+        if pose is not None and not self._fired:
             if now - self._pose_since >= self.hold_seconds:
                 self._fired = True
                 return pose

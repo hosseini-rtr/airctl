@@ -2,26 +2,16 @@
 
 `airctl` is a gesture-driven “system control” tool (think `systemctl`, but for air/hand gestures).
 
-It uses real-time hand tracking to recognize gestures and triggers OS-level actions such as:
+It uses a webcam and real-time hand tracking to recognize gestures and trigger OS-level actions such as:
 
-- switching workspaces / Spaces
-- showing an overview of all open windows (GNOME Overview / macOS Mission Control)
-- (optionally) minimizing / maximizing the currently focused window
+- switching Spaces (workspaces)
+- opening Mission Control
+- minimizing the focused window
+- moving the mouse pointer with your index finger and clicking with a pinch
+- typing with an on-screen keyboard that you control by hand
 
-> Target platforms (current): **GNOME (Linux)** and **macOS 15**  
-> Language (current): **Python** (planned migration to Rust later)
-
----
-
-## Why airctl?
-
-Building hand tracking from scratch is a deep research problem (datasets, models, latency, stability, edge cases).
-`airctl` focuses on the part that _is_ fun and practical to build:
-
-- a clean gesture-to-action engine
-- robust gesture state handling (debounce / hold / cooldown)
-- platform backends (GNOME, macOS) for reliable “window manager” actions
-- a CLI workflow that feels like a system tool
+> Platform (current): **macOS** (tested on macOS with Apple Silicon)
+> Language: **Python 3.12+**. Windows and Linux backends are planned (see `TODO.md`).
 
 ---
 
@@ -29,58 +19,42 @@ Building hand tracking from scratch is a deep research problem (datasets, models
 
 ### Hand tracking (input)
 
-- Real-time webcam capture
-- Hand landmarks extraction (e.g. MediaPipe-based)
+- Real-time webcam capture at 640×480 by default
+- Hand landmarks from MediaPipe's hand model (one or two hands)
 
-### Gesture recognition (logic)
+### Gesture recognition
 
-- Rule-based gestures (fast iteration for MVP)
-- Smoothing / stabilization (planned)
-- Gesture state machine (planned)
+- **Single-hand poses:** `palm`, `fist`, `point`, `victory`, `three`, `rock`, `thumbs_up`, `thumbs_down`, `pinch`
+- **Swipes:** `swipe_left`, `swipe_right` (open palm moved sideways)
+- **Two-hand poses:** `both_palm` (open the keyboard), `both_thumbs_up` (close the keyboard)
+- Poses are smoothed over several frames and hold gestures fire once per hold. Swipes have a cooldown.
 
-### Actions (output)
-
-**GNOME (Linux)**
-
-- Show Overview
-- Workspace next/previous (configurable)
-- Window actions via hotkeys / backend (WIP)
-
-**macOS 15**
+### Actions (macOS)
 
 - Mission Control
-- Space left/right
+- Space left / right
 - Minimize focused window (Cmd+M)
-- Fullscreen toggle (Ctrl+Cmd+F) (optional)
+- Fullscreen toggle (Ctrl+Cmd+F, optional)
 
-> Note: on Linux, action implementation depends on whether you are on **Wayland** or **Xorg**, and on your GNOME keybindings.
+### Pointer mode
 
----
+- Index finger moves the cursor across the main display. A box in the middle of the camera view maps to the full screen.
+- Pinch clicks (press on pinch, release when you let go, so pinch-and-hold drags).
 
-## Project structure (planned)
+### Virtual keyboard
 
-- `airctl/`
-  - `src/` - Source codes
-    - `capture/` - webcam capture
-    - `tracker/` - hand landmarks provider
-    - `gestures/` - gesture detection from landmarks
-    - `actions/` - OS backends (gnome / macos)
-    - `config/` - gesture → action mapping
-  - `configs/` - sample configs
-  - `docs/` - development notes
-  - `cli.py` - `airctl` command entrypoint
-  - `README.md` - You're here
+- Two open palms open it, two thumbs up close it.
+- Point to highlight a key, pinch to type it into the focused app.
+
+### Learning (reinforcement learning)
+
+- Optional. A bandit agent learns which action to run for each gesture.
+- After an action fires, show `thumbs_up` to reward it or `thumbs_down` to penalize it.
+- Values start from your bindings and are saved between runs.
 
 ---
 
-## Start Project
-
-Using UV for dependencies
-
-- `uv sync`
-  Install dependencies via UV
-
-### Quick start (macOS)
+## Quick start (macOS)
 
 ```bash
 uv sync
@@ -89,89 +63,69 @@ uv run airctl run --preview --dry-run          # see gestures without firing act
 uv run airctl run --config configs/airctl.toml # real control
 ```
 
-- Grant camera access to your terminal and Accessibility access (System Settings → Privacy & Security) so key presses work.
-- Enable the Mission Control shortcuts (System Settings → Keyboard → Keyboard Shortcuts → Mission Control): "Move left/right a space" and "Mission Control".
-- Gestures: open palm (hold) → Mission Control, swipe left/right → previous/next Space, fist (hold) → minimize window. Edit `configs/airctl.toml` to change them or the thresholds.
-- Test an action without a camera: `uv run airctl actions test space_right`.
+### Required permissions
 
-## CLI (planned)
+Open System Settings → Privacy & Security and allow your terminal app (Terminal, iTerm, Ghostty, VS Code, …):
 
-The CLI is intentionally `systemctl`-like.
+- **Camera**: needed to read the webcam. If the app is not listed, run `tccutil reset Camera`, then start airctl again and click Allow.
+- **Accessibility**: needed for key presses, mouse control, and the keyboard.
 
-- `airctl run`  
-  Start the gesture loop (camera → gestures → actions)
+Enable the Mission Control shortcuts (System Settings → Keyboard → Keyboard Shortcuts → Mission Control): "Move left a space", "Move right a space", and "Mission Control".
 
-- `airctl status`  
-  Show basic runtime status (backend, fps, last gesture)
-
-- `airctl actions list`  
-  List actions supported by the current platform backend
-
-- `airctl actions test <action>`  
-  Trigger an action without gestures (for debugging)
-
-- `airctl config show`  
-  Print the active gesture bindings
-
-- `airctl config edit`  
-  Open the config in your editor
+Restart the terminal after changing permissions.
 
 ---
 
-## Gesture set (MVP idea)
+## Commands
 
-These are **examples** (final mapping will be configurable):
-
-- **Open palm (hold)** → Overview / Mission Control
-- **Swipe** → Workspace/Space next/prev
-- **Fist (hold)** → Minimize focused window
-- **Pinch in/out** → (optional) resize / zoom bindings
+| Command | What it does |
+| --- | --- |
+| `airctl run` | Start the gesture loop (camera → gestures → actions). |
+| `airctl run --preview` | Show a debug window with landmarks and the current pose. |
+| `airctl run --dry-run` | Print gestures without firing actions. |
+| `airctl run --pointer` | Turn on pointer mode. |
+| `airctl run --learn` | Turn on reinforcement learning of bindings. |
+| `airctl run --camera 1` | Use a different webcam index. |
+| `airctl run --config <file>` | Use a TOML config file. |
+| `airctl status` | Show the backend and whether the hand model is present. |
+| `airctl actions list` | List actions supported by the current backend. |
+| `airctl actions test <action>` | Run an action without gestures, for debugging. |
+| `airctl rl show` | Show learned values for each gesture and action. |
+| `airctl rl reset` | Forget learned values and go back to your bindings. |
 
 ---
 
 ## Configuration
 
-`airctl` is designed to be configurable:
+The sample config is in `configs/airctl.toml`. Every section is optional, and anything you leave out uses the built-in default.
 
-- define gestures (with thresholds / hold time / cooldown)
-- map gestures to actions per OS backend
-- keep the “gesture engine” portable (future Rust migration)
+- `[camera]`: `index`, `width`, `height`
+- `[gestures]`: `hold_seconds`, `swipe_distance`, `swipe_window`, `cooldown`
+- `[bindings]`: map a gesture name to an action, for example `fist = "minimize_window"`
+- `[pointer]`: `enabled`, `box`, `smoothing`, `deadzone`, optional `screen_width` / `screen_height`
+- `[keyboard]`: `enabled`
+- `[rl]`: `enabled`, `epsilon`, `alpha`, `feedback_seconds`, `feedback_up`, `feedback_down`, `candidates`, `path`
 
----
-
-## Roadmap
-
-### MVP (Python)
-
-- [ ] Webcam capture + landmarks
-- [ ] Minimal gesture detection (palm / swipe / fist)
-- [ ] macOS backend (hotkeys / AppleScript where needed)
-- [ ] GNOME backend (start with hotkeys; Wayland/Xorg notes)
-- [ ] Config file for bindings
-
-### Hardening
-
-- [ ] Debounce/cooldown to avoid repeated triggers
-- [ ] Better gesture state machine
-- [ ] On-screen debug overlay
-
-### Rust migration (later)
-
-- [ ] Keep gesture/action interfaces stable
-- [ ] Move action engine + daemon to Rust
-- [ ] Optionally move inference to ONNX Runtime in Rust
+Unknown keys are rejected, so typos show up as errors.
 
 ---
 
-## Requirements (expected)
+## Project structure
 
-- Python 3.10+
-- A working webcam
-- OS permissions:
-  - **macOS**: Accessibility permission (to send hotkeys / control UI)
-  - **GNOME**: depends on Wayland vs Xorg and chosen backend
-
-(Exact dependencies will be listed once the first working prototype is committed.)
+- `src/`
+  - `capture/`: webcam capture
+  - `tracker/`: hand landmark model and download
+  - `gestures/`: single-hand and two-hand gesture detection
+  - `actions/`: OS backends (macOS today)
+  - `pointer/`: pointer mode (cursor and pinch click)
+  - `keyboard/`: on-screen virtual keyboard
+  - `rl/`: learning agent
+  - `config/`: settings and TOML loading
+  - `engine.py`: the main loop that connects everything
+  - `__main__.py`: the `airctl` CLI
+- `configs/`: sample configs
+- `TODO.md`: planned features
+- `docs/`: development notes
 
 ---
 
@@ -179,13 +133,12 @@ These are **examples** (final mapping will be configurable):
 
 ### Platform limitations
 
-- On **Wayland**, synthetic input/hotkey injection is more restricted than on Xorg.
-  `airctl` may provide different backends or require user-side keybinding setup.
+- Only macOS is supported right now. Other platforms raise an error on startup.
+- Keys sent by airctl go to the focused app, so click into the text field before typing with the keyboard.
 
 ### Safety
 
-This tool can generate system input events. Treat it like automation software:
-review configs and test actions with `airctl actions test` before enabling always-on mode.
+This tool generates keyboard and mouse input. Test actions with `airctl actions test` and `--dry-run` before you use it for real. Limit `[rl] candidates` to actions you're comfortable with, because learning can try other actions while exploring.
 
 ---
 
@@ -197,4 +150,4 @@ TBD (MIT is a good default for an experiment/tool like this).
 
 ## Name
 
-**airctl** - control your system “in the air”.
+**airctl**: control your system “in the air”.
